@@ -125,3 +125,15 @@ class StaticTests(unittest.TestCase):
             result = scan_static(root, discover(root), os.environ["CVEFUZZ_SEMGREP"], root / ".cvefuzz/artifacts", "now")
             self.assertEqual(result.status, "completed", result.issues)
             self.assertEqual({finding.location for finding in result.findings}, {"positive.py", "positive.js", "positive.ts"})
+            suppressions = root / "suppressions.json"
+            suppressions.write_text(json.dumps([{"fingerprint": finding.fingerprint, "reason": "Synthetic fixture reviewed"}
+                                                 for finding in result.findings]))
+            output = root / ".cvefuzz/report.json"
+            with contextlib.redirect_stderr(io.StringIO()):
+                code = main(["static", str(root), "--semgrep", os.environ["CVEFUZZ_SEMGREP"],
+                             "--suppressions", str(suppressions), "--database", str(root / ".cvefuzz/scans.db"),
+                             "--output", str(output)])
+            self.assertEqual(code, 0)
+            report = json.loads(output.read_text())
+            self.assertEqual(len(report["suppressed_findings"]), 3)
+            self.assertEqual(report["findings"], [])

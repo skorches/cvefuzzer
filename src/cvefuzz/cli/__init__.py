@@ -10,6 +10,7 @@ from .. import __version__
 from ..adapters import capabilities
 from ..adapters.osv import scan_dependencies
 from ..adapters.semgrep import scan_static
+from ..adapters.suppressions import apply_suppressions, load_suppressions
 from ..advisories.osv import OSVClient
 from ..advisories.projects import list_projects, refresh_projects, timestamp, valid_hours
 from ..advisories.refresh import refresh_saved
@@ -45,6 +46,7 @@ def main(argv=None):
     static = commands.add_parser("static", help="Run local Semgrep CE rules on inventoried Python/JS/TS source")
     static.add_argument("path", type=Path)
     static.add_argument("--semgrep", default="semgrep", help="Trusted Semgrep executable")
+    static.add_argument("--suppressions", type=Path, help="Explicit JSON fingerprint/reason suppression list")
     static.add_argument("--output", type=Path)
     static.add_argument("--html", type=Path)
     static.add_argument("--database", type=Path, default=Path(".cvefuzz/scans.sqlite3"))
@@ -134,6 +136,7 @@ def main(argv=None):
             if result["status"] != "completed" or not result["coverage_complete"]:
                 return 2
             return 1 if result["findings"] and args.fail_on == "findings" else 0
+        suppressions = load_suppressions(args.suppressions) if args.command == "static" and args.suppressions else {}
         started = now()
         data = discover(args.path, args.exclude)
         scan = Scan(str(uuid4()), str(args.path.resolve()), started, now(),
@@ -161,10 +164,14 @@ def main(argv=None):
         if args.command == "static":
             artifact_dir = args.database.resolve().parent / "artifacts" / scan.scan_id
             analysis = scan_static(args.path, data, args.semgrep, artifact_dir, started, args.timeout)
-            scan.findings = analysis.findings
+            scan.findings, scan.suppressed_findings, unmatched = apply_suppressions(analysis.findings, suppressions)
+            if unmatched:
+                analysis.issues.append("Unmatched suppression fingerprints; review stale suppressions: " + ", ".join(unmatched))
+                analysis.status = "incomplete"
             scan.artifacts.extend(analysis.artifacts)
             scan.tool_versions["semgrep"] = analysis.version
             scan.configuration.update({"fail_on": args.fail_on, "timeout": args.timeout, "semgrep": args.semgrep, "ruleset_version": "1"})
+            scan.configuration["suppressions"] = suppressions
             scan.checks[2] = {"name": "static_analysis", "requested": True, "status": analysis.status,
                               "issues": analysis.issues, "scanned_files": analysis.scanned_files}
             scan.checks[1]["reason"] = "Not requested; use scan for dependency analysis"

@@ -61,6 +61,7 @@ class Scan:
     artifacts: list[str] = field(default_factory=list)
     components: list[Component] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
+    suppressed_findings: list[dict] = field(default_factory=list)
     schema_version: int = SCHEMA_VERSION
 
     def to_dict(self):

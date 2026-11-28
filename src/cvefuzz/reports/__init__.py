@@ -36,6 +36,7 @@ def render_html(scan):
             "table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;border:1px solid #ddd;padding:.5rem;overflow-wrap:anywhere}</style>"
             "<h1>CVEFuzz scan report</h1>"
             f"<p>Status: {html.escape(payload['status'])}. Findings: {findings_count}.</p>"
+            f"<p>Suppressed static warnings: {len(payload.get('suppressed_findings', []))}. Reasons and evidence are retained below.</p>"
             f"{refresh_note}"
             f"{projects_table}"
             "<p>Dependency matches and static warnings do not establish exploitability. "

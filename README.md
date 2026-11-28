@@ -1,6 +1,6 @@
 # CVEFuzz
 
-Local-first, multi-language security testing controller. Inventories repositories, checks selected dependency files with OSV-Scanner v2, rechecks saved projects against OSV on demand or through an operating-system scheduler, and stores versioned results in SQLite with JSON/HTML reports. An initial local Semgrep adapter supports static warnings; live engine validation is outstanding. Fuzzing is not implemented yet.
+Local-first, multi-language security testing controller. Inventories repositories, checks selected dependency files with OSV-Scanner v2, rechecks saved projects against OSV on demand or through an operating-system scheduler, and stores versioned results in SQLite with JSON/HTML reports. An initial local Semgrep adapter supports static warnings and explicit reasoned suppressions, validated on Windows with Semgrep 1.187.0. Fuzzing is not implemented yet.
 
 Requires Python 3.11 or newer. No runtime dependencies. From PowerShell:
 

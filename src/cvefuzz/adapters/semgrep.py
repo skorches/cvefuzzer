@@ -38,6 +38,7 @@ def scan_static(root, inventory, executable, artifact_dir, scanned_at, timeout=1
     snapshot = artifact_dir / "sources"
     snapshot.mkdir()
     expected = set()
+    source_hashes = {}
     total = 0
     for item in inventory["files"]:
         relative = item["path"]
@@ -60,6 +61,7 @@ def scan_static(root, inventory, executable, artifact_dir, scanned_at, timeout=1
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content)
             expected.add(relative)
+            source_hashes[relative] = item["sha256"]
         except (OSError, ValueError) as error:
             result.issues.append(f"{relative}: {error}")
     if not expected:
@@ -115,7 +117,8 @@ def scan_static(root, inventory, executable, artifact_dir, scanned_at, timeout=1
             start, end = entry["start"], entry["end"]
             if any(type(position.get(key)) is not int or position[key] < 1 for position in (start, end) for key in ("line", "col")):
                 raise ValueError("Invalid Semgrep source position")
-            identity = [rule["id"], relative, start["line"], start["col"], end["line"], end["col"]]
+            identity = [rule["id"], rule["metadata"]["ruleset_version"], relative, source_hashes[relative],
+                        start["line"], start["col"], end["line"], end["col"]]
             fingerprint = hashlib.sha256(json.dumps(identity, separators=(",", ":")).encode()).hexdigest()
             result.findings.append(Finding(fingerprint, "static", "semgrep", result.version, "low",
                 scanned_at, "static-warning", location=relative, severity=rule["severity"],
