@@ -9,14 +9,10 @@ import subprocess
 from dataclasses import dataclass, field
 
 from . import REGISTRY
+from .static_rules import RULES
 from ..findings import Finding
 
 EXTENSIONS = {".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"}
-RULES = [{"id": f"cvefuzz.{language}.dynamic-eval", "languages": languages,
-          "message": "Dynamic evaluation can execute code; review the origin of this value.",
-          "severity": "WARNING", "pattern": "eval($VALUE)",
-          "metadata": {"license": "CC0-1.0", "confidence": "LOW", "ruleset_version": "1"}}
-         for language, languages in (("python", ["python"]), ("javascript", ["javascript", "typescript"]))]
 
 
 @dataclass
@@ -123,9 +119,10 @@ def scan_static(root, inventory, executable, artifact_dir, scanned_at, timeout=1
             result.findings.append(Finding(fingerprint, "static", "semgrep", result.version, "low",
                 scanned_at, "static-warning", location=relative, severity=rule["severity"],
                 severity_source="CVEFuzz rule", evidence=[{"rule_id": rule["id"], "rule_license": "CC0-1.0",
-                "ruleset_version": "1", "engine_license": "LGPL-2.1", "start": start, "end": end,
+                "ruleset_version": rule["metadata"]["ruleset_version"], "cwe": rule["metadata"]["cwe"],
+                "engine_license": "LGPL-2.1", "start": start, "end": end,
                 "message": rule["message"], "dataflow": entry.get("extra", {}).get("dataflow_trace")}],
-                remediation="Review the evaluated value and replace dynamic evaluation when possible."))
+                remediation=rule["metadata"]["remediation"]))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as error:
         result.issues.append(f"Static analyzer unavailable or incomplete: {error}")
     result.status = "incomplete" if result.issues else "completed"

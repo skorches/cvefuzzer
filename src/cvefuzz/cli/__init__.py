@@ -10,6 +10,7 @@ from .. import __version__
 from ..adapters import capabilities
 from ..adapters.osv import scan_dependencies
 from ..adapters.semgrep import scan_static
+from ..adapters.static_rules import RULESET_VERSION
 from ..adapters.suppressions import apply_suppressions, load_suppressions
 from ..advisories.osv import OSVClient
 from ..advisories.projects import list_projects, refresh_projects, timestamp, valid_hours
@@ -170,7 +171,7 @@ def main(argv=None):
                 analysis.status = "incomplete"
             scan.artifacts.extend(analysis.artifacts)
             scan.tool_versions["semgrep"] = analysis.version
-            scan.configuration.update({"fail_on": args.fail_on, "timeout": args.timeout, "semgrep": args.semgrep, "ruleset_version": "1"})
+            scan.configuration.update({"fail_on": args.fail_on, "timeout": args.timeout, "semgrep": args.semgrep, "ruleset_version": RULESET_VERSION})
             scan.configuration["suppressions"] = suppressions
             scan.checks[2] = {"name": "static_analysis", "requested": True, "status": analysis.status,
                               "issues": analysis.issues, "scanned_files": analysis.scanned_files}
