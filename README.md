@@ -6,7 +6,7 @@ Requires Python 3.11 or newer. No runtime dependencies. From PowerShell:
 
 For the initial Semgrep `static` command, capability matrix, rule licenses, resource limits, and current validation gaps, see [static analysis](docs/static-analysis.md).
 
-Static rules cover Python/JavaScript/TypeScript eval calls, Python subprocess shell usage and disabled Requests TLS verification, and JavaScript/TypeScript innerHTML assignments. Findings include rule-specific remediation and CWE references; they remain warnings rather than proof of exploitability. Ruleset 2 requires reviewing existing static suppressions again.
+Static rules flag Python/JavaScript/TypeScript eval calls, Python subprocess shell usage and disabled Requests TLS verification, and JavaScript/TypeScript innerHTML assignments. A Python data-flow rule also flags credential-like environment values passed to standard logging calls. Reports include rule-specific remediation and CWE references. Ruleset 3 requires reviewing existing static suppressions again.
 
 For local development, `cvefuzz.cmd` can use a separately downloaded portable Python runtime under `.tools/python`. That runtime is not distributed with this repository. Use a full Python installation for the instructions below.
 

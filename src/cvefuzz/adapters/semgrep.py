@@ -120,7 +120,7 @@ def scan_static(root, inventory, executable, artifact_dir, scanned_at, timeout=1
                 scanned_at, "static-warning", location=relative, severity=rule["severity"],
                 severity_source="CVEFuzz rule", evidence=[{"rule_id": rule["id"], "rule_license": "CC0-1.0",
                 "ruleset_version": rule["metadata"]["ruleset_version"], "cwe": rule["metadata"]["cwe"],
-                "engine_license": "LGPL-2.1", "start": start, "end": end,
+                "engine_license": "LGPL-2.1", "analysis_mode": rule.get("mode", "search"), "start": start, "end": end,
                 "message": rule["message"], "dataflow": entry.get("extra", {}).get("dataflow_trace")}],
                 remediation=rule["metadata"]["remediation"]))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as error:

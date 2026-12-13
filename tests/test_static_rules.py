@@ -21,6 +21,9 @@ class StaticRuleTests(unittest.TestCase):
                 (root / "app.py").write_text("eval(value)\n")
                 data = response()
                 data["results"][0]["check_id"] = rule["id"]
+                trace = {"intermediate_vars": []} if rule.get("mode") == "taint" else None
+                if trace is not None:
+                    data["results"][0]["extra"]["dataflow_trace"] = trace
                 with patch("cvefuzz.adapters.semgrep.subprocess.run", side_effect=tool(data)):
                     result = scan_static(root, discover(root), "semgrep", root / ".cvefuzz/artifacts", "now")
                 self.assertEqual(result.status, "completed")
@@ -28,6 +31,8 @@ class StaticRuleTests(unittest.TestCase):
                 self.assertEqual(finding.remediation, rule["metadata"]["remediation"])
                 self.assertEqual(finding.evidence[0]["cwe"], rule["metadata"]["cwe"])
                 self.assertEqual(finding.evidence[0]["ruleset_version"], RULESET_VERSION)
+                self.assertEqual(finding.evidence[0]["analysis_mode"], rule.get("mode", "search"))
+                self.assertEqual(finding.evidence[0]["dataflow"], trace)
                 self.assertEqual(finding.evidence_kind, "static-warning")
                 self.assertEqual(finding.confidence, "low")
 
@@ -41,13 +46,15 @@ class StaticRuleTests(unittest.TestCase):
             self.assertEqual(result.status, "completed", result.issues)
             actual = {(finding.location, finding.evidence[0]["start"]["line"], finding.evidence[0]["rule_id"])
                       for finding in result.findings}
-            expected = {("positive.py", 5, "cvefuzz.python.dynamic-eval"),
+            expected = {("positive.py", 7, "cvefuzz.python.dynamic-eval"),
                         ("positive.js", 2, "cvefuzz.javascript.dynamic-eval"),
                         ("positive.js", 3, "cvefuzz.javascript.innerhtml-assignment"),
                         ("positive.ts", 3, "cvefuzz.javascript.dynamic-eval"),
                         ("positive.ts", 4, "cvefuzz.javascript.innerhtml-assignment")}
-            expected.update(("positive.py", line, "cvefuzz.python.subprocess-shell") for line in range(6, 11))
-            expected.update(("positive.py", line, "cvefuzz.python.requests-no-verify") for line in range(11, 19))
+            expected.update(("positive.py", line, "cvefuzz.python.subprocess-shell") for line in range(8, 13))
+            expected.update(("positive.py", line, "cvefuzz.python.requests-no-verify") for line in range(13, 21))
+            expected.update(("positive.py", line, "cvefuzz.python.environment-secret-logging")
+                            for line in (25, 26, 28, 29, 30, 31))
             self.assertEqual(actual, expected)
             self.assertEqual(len(result.findings), len(expected))
             self.assertEqual(len(result.scanned_files), 6)

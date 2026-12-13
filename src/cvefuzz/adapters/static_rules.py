@@ -1,6 +1,6 @@
-"""Original CC0-1.0 API-use rules. Matches are warnings, not proven exploits."""
+"""Original CC0-1.0 static analysis rules."""
 
-RULESET_VERSION = "2"
+RULESET_VERSION = "3"
 
 
 def rule(identifier, languages, message, remediation, cwe, **patterns):
@@ -30,4 +30,39 @@ RULES += [
          "An innerHTML assignment parses HTML; review the value's origin and sanitization.",
          "Prefer textContent for plain text; use reviewed sanitization when HTML is required.", "CWE-79",
          pattern="$ELEMENT.innerHTML = $VALUE"),
+    rule(
+        "cvefuzz.python.environment-secret-logging", ["python"],
+        "A value from a credential-like environment variable can reach a logging argument.",
+        "Omit the value from logs. Log a fixed status message or a non-sensitive identifier.",
+        "CWE-532",
+        mode="taint",
+        **{
+            "pattern-sources": [{
+                "patterns": [
+                    {"pattern-either": [
+                        {"pattern": "os.getenv($NAME, ...)"},
+                        {"pattern": "os.environ.get($NAME, ...)"},
+                        {"pattern": "os.environ[$NAME]"},
+                    ]},
+                    {"metavariable-regex": {
+                        "metavariable": "$NAME",
+                        "regex": (r'''(?i)^["'](?:[a-z0-9]+_)*'''
+                                  r'''(?:api_key|access_token|auth_token|password|client_secret|secret_key)["']$'''),
+                    }},
+                ],
+                "exact": True,
+            }],
+            "pattern-sinks": [{
+                "patterns": [
+                    {"pattern": "logging.$LEVEL(..., $VALUE, ...)"},
+                    {"metavariable-regex": {
+                        "metavariable": "$LEVEL",
+                        "regex": r"^(debug|info|warning|error|exception|critical)$",
+                    }},
+                    {"focus-metavariable": "$VALUE"},
+                ],
+                "exact": True,
+            }],
+        },
+    ),
 ]
