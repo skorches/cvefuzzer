@@ -1,12 +1,32 @@
 """Original CC0-1.0 static analysis rules."""
 
-RULESET_VERSION = "3"
+RULESET_VERSION = "4"
 
 
 def rule(identifier, languages, message, remediation, cwe, **patterns):
     return {"id": identifier, "languages": languages, "message": message,
             "severity": "WARNING", "metadata": {"license": "CC0-1.0", "confidence": "LOW",
             "ruleset_version": RULESET_VERSION, "cwe": cwe, "remediation": remediation}, **patterns}
+
+
+def go_tls_config(*config_patterns, default_patterns=()):
+    # Match the import path as well as the qualifier to distinguish packages named tls.
+    import_scope = 'package $PACKAGE\n...\nimport {}"crypto/tls"\n...'
+    return {
+        "options": {"constant_propagation": False},
+        "pattern-either": [
+            {"patterns": [
+                {"pattern-inside": import_scope.format("")},
+                {"pattern-not-inside": import_scope.format("$ALIAS ")},
+                *(default_patterns or config_patterns),
+                {"metavariable-regex": {"metavariable": "$TLS", "regex": "^tls$"}},
+            ]},
+            {"patterns": [
+                {"pattern-inside": import_scope.format("$TLS ")},
+                *config_patterns,
+            ]},
+        ],
+    }
 
 
 RULES = [rule(f"cvefuzz.{language}.dynamic-eval", languages,
@@ -65,4 +85,21 @@ RULES += [
             }],
         },
     ),
+    rule("cvefuzz.go.tls-skip-verify", ["go"],
+         "This Go TLS configuration disables default certificate and hostname verification.",
+         "Keep standard verification enabled and set RootCAs when a private CA is required. Review any custom verification.",
+         "CWE-295", **go_tls_config({"pattern": "$TLS.Config{..., InsecureSkipVerify: true, ...}"})),
+    rule("cvefuzz.go.tls-legacy-min-version", ["go"],
+         "This Go TLS configuration sets the minimum protocol version to TLS 1.0 or TLS 1.1.",
+         "Set MinVersion to tls.VersionTLS12 or tls.VersionTLS13.",
+         "CWE-327", **go_tls_config(
+             {"pattern": "$TLS.Config{..., MinVersion: $QUALIFIER.$VERSION, ...}"},
+             {"metavariable-regex": {"metavariable": "$VERSION", "regex": r"^VersionTLS1[01]$"}},
+             {"metavariable-comparison": {"metavariable": "$QUALIFIER", "comparison": "str($TLS) == str($QUALIFIER)"}},
+             # Match the full expression to keep Semgrep's import equivalences from rewriting its qualifier.
+             default_patterns=(
+                 {"pattern": "$TLS.Config{..., MinVersion: $VALUE, ...}"},
+                 {"metavariable-regex": {"metavariable": "$VALUE", "regex": r"^tls\s*\.\s*VersionTLS1[01]$"}},
+             ),
+         )),
 ]

@@ -44,7 +44,7 @@ def main(argv=None):
     dependency.add_argument("--osv-scanner", default="osv-scanner", help="Trusted OSV-Scanner v2 executable")
     dependency.add_argument("--timeout", type=int, default=120, help="Per-lockfile timeout in seconds")
     dependency.add_argument("--fail-on", choices=["findings", "never"], default="findings", help="Operational errors always exit 2")
-    static = commands.add_parser("static", help="Run local Semgrep CE rules on inventoried Python/JS/TS source")
+    static = commands.add_parser("static", help="Run local Semgrep CE rules on inventoried Python, JS/TS, and Go source")
     static.add_argument("path", type=Path)
     static.add_argument("--semgrep", default="semgrep", help="Trusted Semgrep executable")
     static.add_argument("--suppressions", type=Path, help="Explicit JSON fingerprint/reason suppression list")

@@ -8,11 +8,11 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 
-from . import REGISTRY
+from . import REGISTRY, STATIC_LANGUAGES
 from .static_rules import RULES
 from ..findings import Finding
 
-EXTENSIONS = {".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"}
+EXTENSIONS = {extension for language in STATIC_LANGUAGES for extension in REGISTRY[language]["extensions"]}
 
 
 @dataclass
@@ -63,6 +63,8 @@ def scan_static(root, inventory, executable, artifact_dir, scanned_at, timeout=1
     if not expected:
         result.issues.append("No supported source files available for static analysis")
         return result
+    # Inventory filters the snapshot, including Go test files Semgrep otherwise skips by default.
+    (snapshot / ".semgrepignore").write_text("", encoding="utf-8")
     # Tool-owned config and cwd exclude repository ignore/config files and inline suppressions.
     config = artifact_dir / "rules.json"
     config.write_text(json.dumps({"rules": RULES}, indent=2), encoding="utf-8")
@@ -78,7 +80,7 @@ def scan_static(root, inventory, executable, artifact_dir, scanned_at, timeout=1
             raise ValueError("Unexpected Semgrep version response")
         command = [str(executable), "scan", "--config", str(config), "--json", "--oss-only",
                    "--metrics=off", "--disable-version-check", "--disable-nosem", "--no-git-ignore", "--no-rewrite-rule-ids",
-                   "--jobs", "1", "--timeout", "10", "--max-memory", "512",
+                   "--project-root", ".", "--jobs", "1", "--timeout", "10", "--max-memory", "512",
                    "--max-target-bytes", "1000000", "."]
         process = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
                                  errors="replace", timeout=timeout, env=environment, cwd=snapshot, shell=False)

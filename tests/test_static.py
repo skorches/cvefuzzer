@@ -49,9 +49,10 @@ class StaticTests(unittest.TestCase):
             command = runner.call_args.args[0]
             self.assertIn("--oss-only", command)
             self.assertIn("--disable-nosem", command)
+            self.assertEqual(command[command.index("--project-root") + 1], ".")
             self.assertEqual(runner.call_args.kwargs["timeout"], 120)
             snapshot = Path(runner.call_args.kwargs["cwd"])
-            self.assertFalse((snapshot / ".semgrepignore").exists())
+            self.assertEqual((snapshot / ".semgrepignore").read_bytes(), b"")
             self.assertEqual((snapshot / "app.py").read_text(), "eval(value)\n")
 
     def test_missing_timeout_malformed_errors_and_unscanned_are_incomplete(self):
@@ -99,6 +100,31 @@ class StaticTests(unittest.TestCase):
                 self.assertFalse((root / f".cvefuzz/artifacts{number}/sources/excluded").exists())
                 fingerprints.append(result.findings[0].fingerprint)
             self.assertEqual(fingerprints[0], fingerprints[1])
+
+    def test_go_findings_are_retained_when_another_language_is_unsupported(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "config.go").write_text('package fixture\nimport "crypto/tls"\nvar config = tls.Config{InsecureSkipVerify: true}\n')
+            (root / "go.mod").write_text("module example.invalid/fixture\n")
+            (root / "main.rs").write_text("fn main() {}\n")
+            data = response()
+            data["results"][0].update(check_id="cvefuzz.go.tls-skip-verify", path="config.go",
+                                      start={"line": 3, "col": 14}, end={"line": 3, "col": 50})
+            data["paths"]["scanned"] = ["config.go"]
+            output = root / ".cvefuzz/report.json"
+            with patch("cvefuzz.adapters.semgrep.subprocess.run", side_effect=tool(data)) as runner, contextlib.redirect_stderr(io.StringIO()):
+                code = main(["static", str(root), "--database", str(root / ".cvefuzz/scans.db"),
+                             "--output", str(output), "--fail-on", "never"])
+            self.assertEqual(code, 2)
+            report = json.loads(output.read_text())
+            self.assertEqual(report["status"], "scan-incomplete")
+            self.assertEqual(report["checks"][2]["scanned_files"], ["config.go"])
+            self.assertEqual(report["checks"][2]["issues"], ["Unsupported source language for static analysis: main.rs"])
+            self.assertEqual([finding["location"] for finding in report["findings"]], ["config.go"])
+            self.assertTrue(report["inventory"]["capabilities"]["go"]["static_analysis"])
+            self.assertFalse(report["inventory"]["capabilities"]["go"]["dependency_scan"])
+            snapshot = Path(runner.call_args.kwargs["cwd"])
+            self.assertEqual(sorted(path.name for path in snapshot.iterdir()), [".semgrepignore", "config.go"])
 
     def test_cli_policy_persistence_and_html(self):
         for data, policy, expected in ((response(), "findings", 1), (response(), "never", 0),

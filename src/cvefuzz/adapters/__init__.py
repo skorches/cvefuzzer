@@ -10,12 +10,13 @@ REGISTRY = {
     "java": {"extensions": [".java"], "manifests": ["pom.xml", "build.gradle", "build.gradle.kts"]},
     "rust": {"extensions": [".rs"], "manifests": ["Cargo.toml", "Cargo.lock"]},
 }
+STATIC_LANGUAGES = frozenset({"python", "javascript", "typescript", "go"})
 
 
 def capabilities():
     return {
         language: {"inventory": True, "dependency_scan": language in {"python", "javascript", "typescript"},
-                   "static_analysis": language in {"python", "javascript", "typescript"}, "reachability": False,
+                   "static_analysis": language in STATIC_LANGUAGES, "reachability": False,
                    "build": False, "fuzzing": False}
         for language in REGISTRY
     }

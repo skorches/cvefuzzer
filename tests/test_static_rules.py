@@ -55,6 +55,10 @@ class StaticRuleTests(unittest.TestCase):
             expected.update(("positive.py", line, "cvefuzz.python.requests-no-verify") for line in range(13, 21))
             expected.update(("positive.py", line, "cvefuzz.python.environment-secret-logging")
                             for line in (25, 26, 28, 29, 30, 31))
+            expected.update({("positive.go", 9, "cvefuzz.go.tls-skip-verify"),
+                             ("positive.go", 9, "cvefuzz.go.tls-legacy-min-version"),
+                             ("positive_test.go", 10, "cvefuzz.go.tls-skip-verify"),
+                             ("positive_test.go", 15, "cvefuzz.go.tls-legacy-min-version")})
             self.assertEqual(actual, expected)
             self.assertEqual(len(result.findings), len(expected))
-            self.assertEqual(len(result.scanned_files), 6)
+            self.assertEqual(result.scanned_files, sorted(source.name for source in FIXTURE.iterdir()))
